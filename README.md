@@ -10,7 +10,7 @@
 
 > **Full documentation is on the official website.** Visit **https://www.joyproxy.com/products/android-client.html** for the complete product guide (features, usage steps, and screenshots). This README is a short technical reference only.
 
-[English](#english) | [中文](#中文)
+[English](#english) | [简体中文](#简体中文) | [繁體中文](#繁體中文)
 
 ---
 
@@ -89,10 +89,9 @@ This project uses sing-box libbox (GPLv3) and is licensed under GPLv3.
 
 ---
 
-<a id="中文"></a>
+<a id="简体中文"></a>
 
-## 中文
-
+## 简体中文
 基于 sing-box `libbox` 的 Android 代理客户端。
 
 **官方网站：** https://www.joyproxy.com  
@@ -145,3 +144,62 @@ APK 输出路径：`app/build/outputs/apk/release/app-release.apk`
 ### 许可证
 
 本项目使用 sing-box libbox（GPLv3），整体遵循 GPLv3 许可证。
+
+---
+
+<a id="繁體中文"></a>
+
+## 繁體中文
+
+基於 sing-box `libbox` 的 Android 代理客戶端。
+
+**官方網站：** https://www.joyproxy.com  
+**官方產品頁：** https://www.joyproxy.com/products/android-client.html
+
+### 功能特性
+
+- 支持 HTTP / SOCKS5 代理（IP 或域名 + 端口）
+- 三種代理範圍：全局 / 白名單（僅選中應用）/ 黑名單（排除選中應用）
+- 可切換界面語言（默認英文，可在應用設置中切換爲中文）
+- 無需 Root
+
+### 下載
+
+從 [Releases](https://github.com/joyproxy/joyproxy-client-android/releases) 頁面獲取最新籤名 APK。
+
+1. 打開最新 Release 頁面
+2. 下載 `app-release.apk`
+3. 在 Android 設備上允許安裝未知來源應用（如有提示）
+4. 安裝 APK
+
+### 使用說明
+
+1. 打開 JoyProxy，填寫代理服務器地址和端口（HTTP 或 SOCKS5）
+2. 可選填寫用戶名和密碼
+3. 點擊 **測試** 驗證代理連通性（僅未連接時可用）
+4. 選擇代理範圍：
+   - **全局** — 所有應用流量走代理
+   - **白名單** — 僅選中應用走代理
+   - **黑名單** — 選中應用不走代理，其餘走代理
+5. 點擊 **連接代理**，按提示授予系統連接權限
+6. 連接成功後，狀態欄會出現鑰匙圖標
+
+斷開連接：在應用中點擊 **斷開**。
+
+> 修改代理範圍或應用列表後，需斷開並重新連接方可生效。
+
+### 從源碼構建
+
+本項目依賴 `libbox.aar`（sing-box 核心），未提交到倉庫。CI 會自動從 sing-box v1.13.13 編譯。
+
+**本地構建：**
+
+1. 安裝 JDK 17、Android SDK、Go 1.23、NDK 28
+2. 編譯 libbox（命令同上）
+3. 執行 `./gradlew assembleRelease`
+
+APK 輸出路徑：`app/build/outputs/apk/release/app-release.apk`
+
+### 許可證
+
+本項目使用 sing-box libbox（GPLv3），整體遵循 GPLv3 許可證。
