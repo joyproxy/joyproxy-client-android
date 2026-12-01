@@ -23,8 +23,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -44,6 +46,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -59,6 +62,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
@@ -90,6 +94,7 @@ fun HomeScreen(
     val message by viewModel.message.collectAsState()
     val testState by viewModel.testState.collectAsState()
     val savedProxies by viewModel.savedProxies.collectAsState()
+    val proxyRemark by viewModel.proxyRemark.collectAsState()
     val language by viewModel.language.collectAsState()
     val snackbarHostState = remember { SnackbarHostState() }
     var dnsTapCount by remember { mutableStateOf(0) }
@@ -142,6 +147,7 @@ fun HomeScreen(
                     settings = settings,
                     testState = testState,
                     savedProxies = savedProxies,
+                    proxyRemark = proxyRemark,
                     connected = settings.connected,
                     connecting = connecting,
                     onProtocolChange = viewModel::setProtocol,
@@ -149,8 +155,10 @@ fun HomeScreen(
                     onPortChange = viewModel::setPort,
                     onUsernameChange = viewModel::setUsername,
                     onPasswordChange = viewModel::setPassword,
+                    onProxyRemarkChange = viewModel::setProxyRemark,
                     onApplySavedProxy = viewModel::applySavedProxy,
                     onDeleteSavedProxy = viewModel::deleteSavedProxy,
+                    onRenameSavedProxy = viewModel::renameSavedProxy,
                     onTest = viewModel::testProxy,
                 )
 
@@ -275,6 +283,7 @@ private fun ProxyConfigCard(
     settings: ProxySettings,
     testState: ProxyTestState,
     savedProxies: List<SavedProxy>,
+    proxyRemark: String,
     connected: Boolean,
     connecting: Boolean,
     onProtocolChange: (ProxyProtocol) -> Unit,
@@ -282,8 +291,10 @@ private fun ProxyConfigCard(
     onPortChange: (Int) -> Unit,
     onUsernameChange: (String) -> Unit,
     onPasswordChange: (String) -> Unit,
+    onProxyRemarkChange: (String) -> Unit,
     onApplySavedProxy: (SavedProxy) -> Unit,
     onDeleteSavedProxy: (String) -> Unit,
+    onRenameSavedProxy: (String, String) -> Unit,
     onTest: () -> Unit,
 ) {
     var host by remember { mutableStateOf(settings.host) }
@@ -291,7 +302,12 @@ private fun ProxyConfigCard(
     var username by remember { mutableStateOf(settings.username) }
     var password by remember { mutableStateOf(settings.password) }
     var passwordVisible by remember { mutableStateOf(false) }
+    var remark by remember { mutableStateOf(proxyRemark) }
+    var renameTarget by remember { mutableStateOf<SavedProxy?>(null) }
 
+    LaunchedEffect(proxyRemark) {
+        if (remark != proxyRemark) remark = proxyRemark
+    }
     LaunchedEffect(settings.host) { if (host != settings.host) host = settings.host }
     LaunchedEffect(settings.port) {
         val portString = settings.port.toString()
@@ -337,26 +353,92 @@ private fun ProxyConfigCard(
                     onDismissRequest = { historyExpanded = false },
                 ) {
                     savedProxies.forEach { proxy ->
+                        val subtitle = proxy.displaySubtitle()
                         DropdownMenuItem(
-                            text = { Text(proxy.displayLabel()) },
+                            text = {
+                                Column {
+                                    Text(
+                                        proxy.displayLabel(),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    if (subtitle != null) {
+                                        Text(
+                                            subtitle,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                }
+                            },
                             onClick = {
                                 onApplySavedProxy(proxy)
                                 historyExpanded = false
                             },
                             trailingIcon = {
-                                IconButton(
-                                    onClick = { onDeleteSavedProxy(proxy.id) },
-                                ) {
-                                    Icon(
-                                        Icons.Default.Close,
-                                        contentDescription = stringResource(R.string.delete),
-                                        tint = MaterialTheme.colorScheme.error,
-                                    )
+                                Row {
+                                    IconButton(
+                                        onClick = {
+                                            historyExpanded = false
+                                            renameTarget = proxy
+                                        },
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Edit,
+                                            contentDescription = stringResource(R.string.edit_remark),
+                                        )
+                                    }
+                                    IconButton(
+                                        onClick = { onDeleteSavedProxy(proxy.id) },
+                                    ) {
+                                        Icon(
+                                            Icons.Default.Close,
+                                            contentDescription = stringResource(R.string.delete),
+                                            tint = MaterialTheme.colorScheme.error,
+                                        )
+                                    }
                                 }
                             },
                         )
                     }
                 }
+            }
+
+            renameTarget?.let { target ->
+                var editName by remember(target) { mutableStateOf(target.name) }
+                AlertDialog(
+                    onDismissRequest = { renameTarget = null },
+                    title = { Text(stringResource(R.string.rename_saved_proxy)) },
+                    text = {
+                        OutlinedTextField(
+                            value = editName,
+                            onValueChange = { editName = it },
+                            label = { Text(stringResource(R.string.label_proxy_remark)) },
+                            placeholder = { Text(stringResource(R.string.hint_proxy_remark)) },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            colors = fieldColors,
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                onRenameSavedProxy(target.id, editName.trim())
+                                renameTarget = null
+                            },
+                        ) {
+                            Text(stringResource(R.string.save))
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { renameTarget = null }) {
+                            Text(stringResource(R.string.cancel))
+                        }
+                    },
+                )
             }
         }
 
@@ -456,6 +538,20 @@ private fun ProxyConfigCard(
                     )
                 }
             },
+            shape = RoundedCornerShape(12.dp),
+            colors = fieldColors,
+        )
+
+        OutlinedTextField(
+            value = remark,
+            onValueChange = {
+                remark = it
+                onProxyRemarkChange(it)
+            },
+            label = { Text(stringResource(R.string.label_proxy_remark)) },
+            placeholder = { Text(stringResource(R.string.hint_proxy_remark)) },
+            modifier = Modifier.fillMaxWidth(),
+            singleLine = true,
             shape = RoundedCornerShape(12.dp),
             colors = fieldColors,
         )

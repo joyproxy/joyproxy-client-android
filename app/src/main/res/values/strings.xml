@@ -21,6 +21,12 @@
     <string name="section_proxy_server">Proxy Server</string>
     <string name="history_pick_saved">Select saved proxy (%1$d)</string>
     <string name="label_history">History</string>
+    <string name="label_proxy_remark">Remark (optional)</string>
+    <string name="hint_proxy_remark">e.g. US West, office backup</string>
+    <string name="rename_saved_proxy">Edit saved proxy</string>
+    <string name="edit_remark">Edit remark</string>
+    <string name="save">Save</string>
+    <string name="cancel">Cancel</string>
     <string name="delete">Delete</string>
     <string name="label_protocol">Protocol</string>
     <string name="label_address">Address (IP or domain)</string>

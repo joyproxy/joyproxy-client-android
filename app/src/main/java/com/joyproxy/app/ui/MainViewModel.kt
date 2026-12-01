@@ -58,6 +58,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _savedProxies = MutableStateFlow<List<SavedProxy>>(emptyList())
     val savedProxies: StateFlow<List<SavedProxy>> = _savedProxies.asStateFlow()
 
+    private val _proxyRemark = MutableStateFlow("")
+    val proxyRemark: StateFlow<String> = _proxyRemark.asStateFlow()
+
     private val _language = MutableStateFlow(AppLanguage.DEFAULT)
     val language: StateFlow<AppLanguage> = _language.asStateFlow()
 
@@ -100,7 +103,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val current = _settings.value
             if (current.isValid()) {
-                historyRepository.upsert(current)
+                historyRepository.upsert(current, _proxyRemark.value)
             }
         }
     }
@@ -153,6 +156,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun applySavedProxy(proxy: SavedProxy) {
+        _proxyRemark.value = proxy.name
         update {
             it.copy(
                 protocol = proxy.protocol,
@@ -164,9 +168,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun setProxyRemark(remark: String) {
+        _proxyRemark.value = remark
+    }
+
     fun deleteSavedProxy(id: String) {
         viewModelScope.launch {
             historyRepository.delete(id)
+        }
+    }
+
+    fun renameSavedProxy(id: String, name: String) {
+        viewModelScope.launch {
+            historyRepository.updateName(id, name)
+            val currentId =
+                _settings.value.let { settings ->
+                    if (settings.isValid()) {
+                        SavedProxy.fingerprint(
+                            settings.protocol,
+                            settings.host.trim(),
+                            settings.port,
+                            settings.username.trim(),
+                        )
+                    } else {
+                        null
+                    }
+                }
+            if (currentId == id) {
+                _proxyRemark.value = name.trim()
+            }
         }
     }
 

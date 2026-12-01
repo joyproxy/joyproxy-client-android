@@ -22,11 +22,20 @@ class ProxyHistoryRepository(private val context: Context) {
             decode(prefs[Keys.HISTORY])
         }
 
-    suspend fun upsert(settings: ProxySettings) {
-        val entry = SavedProxy.fromSettings(settings) ?: return
+    suspend fun upsert(settings: ProxySettings, name: String = "") {
+        val base = SavedProxy.fromSettings(settings) ?: return
+        val entry = base.copy(name = name.trim())
         context.appPreferencesStore.edit { prefs ->
             val current = decode(prefs[Keys.HISTORY])
             prefs[Keys.HISTORY] = json.encodeToString(SavedProxy.mergeHistory(current, entry))
+        }
+    }
+
+    suspend fun updateName(id: String, name: String) {
+        context.appPreferencesStore.edit { prefs ->
+            val current = decode(prefs[Keys.HISTORY])
+            val updated = current.map { if (it.id == id) it.copy(name = name.trim()) else it }
+            prefs[Keys.HISTORY] = json.encodeToString(updated)
         }
     }
 
