@@ -76,28 +76,66 @@ jobs:
           name: joyproxy-release-apk
           path: app/build/outputs/apk/release/*.apk
 
+      - name: Read app version
+        id: app_version
+        run: |
+          version_file="app/build.gradle.kts"
+          version_name="$(sed -n 's/^[[:space:]]*versionName[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$version_file")"
+          version_code="$(sed -n 's/^[[:space:]]*versionCode[[:space:]]*=[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$version_file")"
+          name_lines="$(printf '%s\n' "$version_name" | sed '/^$/d' | wc -l | tr -d ' ')"
+          code_lines="$(printf '%s\n' "$version_code" | sed '/^$/d' | wc -l | tr -d ' ')"
+          if [ "$name_lines" != "1" ] || [ "$code_lines" != "1" ]; then
+            echo "Expected one versionName and one versionCode in ${version_file}." >&2
+            echo "versionName: [${version_name}]" >&2
+            echo "versionCode: [${version_code}]" >&2
+            exit 1
+          fi
+          case "$version_name" in
+            *[!0-9A-Za-z._+-]*)
+              echo "versionName '${version_name}' cannot be used in a release tag." >&2
+              exit 1
+              ;;
+          esac
+          echo "version_name=${version_name}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${version_code}" >> "$GITHUB_OUTPUT"
+          echo "tag=v${version_name}" >> "$GITHUB_OUTPUT"
+          echo "Release tag will be v${version_name} (versionCode ${version_code})."
+
+      - name: Check whether this version tag already exists
+        id: existing_release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ steps.app_version.outputs.tag }}
+        run: |
+          set +e
+          headers="$(gh api --include --silent "repos/${GITHUB_REPOSITORY}/git/ref/tags/${TAG}" 2>/dev/null)"
+          set -e
+          http_status="$(printf '%s\n' "$headers" | awk '/^HTTP\// { code = $2 } END { print code }')"
+          if [ "$http_status" = "200" ]; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+            echo "Tag ${TAG} already exists. The GitHub Release step will be skipped."
+          elif [ "$http_status" = "404" ]; then
+            echo "exists=false" >> "$GITHUB_OUTPUT"
+            echo "Tag ${TAG} does not exist. A GitHub Release will be created on main."
+          else
+            echo "Could not check tag ${TAG} (HTTP ${http_status:-none}). Not creating a release." >&2
+            exit 1
+          fi
+
       - name: Create GitHub Release
-        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
+        if: (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master') && steps.existing_release.outputs.exists == 'false'
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.0-${{ github.run_number }}
-          name: JoyProxy v1.0.1 build ${{ github.run_number }}
+          tag_name: ${{ steps.app_version.outputs.tag }}
+          name: JoyProxy ${{ steps.app_version.outputs.version_name }}
           files: app/build/outputs/apk/release/*.apk
           body: |
             ### English
 
-            JoyProxy signed release APK (build ${{ github.run_number }})
-
-            - Signed with release certificate, ready to install
-            - HTTP / SOCKS5 proxy support
-            - Global / Whitelist / Blacklist proxy scope
+            App version updated to ${{ steps.app_version.outputs.version_name }} (versionCode ${{ steps.app_version.outputs.version_code }}).
 
             ### 中文
 
-            JoyProxy 签名版 APK（build ${{ github.run_number }}）
-
-            - 已使用 release 证书签名，可直接安装
-            - 支持 HTTP / SOCKS5 代理
-            - 支持全局 / 白名单 / 黑名单 代理范围
+            应用版本更新为 ${{ steps.app_version.outputs.version_name }}（versionCode ${{ steps.app_version.outputs.version_code }}）。
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
